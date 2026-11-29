@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jakarta Air Quality Intelligence 2010–2025</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Chart.js date adapter -->
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+
+  <!-- Custom styles -->
+  <link rel="stylesheet" href="style.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            baik:    '#16a34a',
+            sedang:  '#2563eb',
+            tidaksehat: '#ea580c',
+            sangatts: '#dc2626',
+            berbahaya: '#7f1d1d',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="bg-gray-50 text-gray-800 min-h-screen">
+
+  <!-- ── HEADER ─────────────────────────────────────────────────────────── -->
+  <header class="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-30">
+    <div class="max-w-screen-2xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <h1 class="text-xl font-bold text-gray-900 leading-tight">
+          Jakarta Air Quality Intelligence
+        </h1>
+        <p class="text-xs text-gray-500 mt-0.5">ISPU DKI Jakarta &bull; 2010 &ndash; Februari 2025</p>
+      </div>
+      <!-- Loading indicator -->
+      <div id="loading-indicator" class="flex items-center gap-2 text-sm text-blue-600">
+        <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+        </svg>
+        Memuat data…
+      </div>
+    </div>
+  </header>
+
+  <!-- ── FILTERS ────────────────────────────────────────────────────────── -->
+  <section class="bg-white border-b border-gray-200 shadow-xs" aria-label="Filter">
+    <div class="max-w-screen-2xl mx-auto px-4 py-3 flex flex-wrap gap-4 items-end">
+
+      <!-- Year range -->
+      <div class="flex flex-col gap-1 min-w-[120px]">
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wide" for="filter-year-from">Tahun Mulai</label>
+        <select id="filter-year-from" class="filter-select rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"></select>
+      </div>
+      <div class="flex flex-col gap-1 min-w-[120px]">
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wide" for="filter-year-to">Tahun Akhir</label>
+        <select id="filter-year-to" class="filter-select rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"></select>
+      </div>
+
+      <!-- Category -->
+      <div class="flex flex-col gap-1 min-w-[160px]">
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wide" for="filter-category">Kategori Udara</label>
+        <select id="filter-category" class="filter-select rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+          <option value="ALL">Semua Kategori</option>
+          <option value="BAIK">Baik</option>
+          <option value="SEDANG">Sedang</option>
+          <option value="TIDAK SEHAT">Tidak Sehat</option>
+          <option value="SANGAT TIDAK SEHAT">Sangat Tidak Sehat</option>
+          <option value="BERBAHAYA">Berbahaya</option>
+        </select>
+      </div>
+
+      <!-- Station (affects charts f & g only) -->
+      <div class="flex flex-col gap-1 min-w-[200px]">
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wide" for="filter-station">Stasiun <span class="font-normal text-gray-400">(grafik f & g)</span></label>
+        <select id="filter-station" class="filter-select rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+          <option value="ALL">Semua Stasiun</option>
+          <option value="DKI1 (Bunderan HI)">DKI1 Bunderan HI</option>
+          <option value="DKI2 (Kelapa Gading)">DKI2 Kelapa Gading</option>
+          <option value="DKI3 (Jagakarsa)">DKI3 Jagakarsa</option>
+          <option value="DKI4 (Lubang Buaya)">DKI4 Lubang Buaya</option>
+          <option value="DKI5 (Kebon Jeruk)">DKI5 Kebon Jeruk</option>
+        </select>
+      </div>
+
+      <!-- Toggle: Sertakan 2012 -->
+      <div class="flex flex-col gap-1 justify-end">
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wide select-none" for="toggle-2012">Sertakan 2012</label>
+        <label class="inline-flex items-center cursor-pointer h-[34px]">
+          <input type="checkbox" id="toggle-2012" class="sr-only peer" checked />
+          <div class="relative w-10 h-6 bg-gray-300 peer-checked:bg-blue-500 rounded-full transition-colors peer-focus:ring-2 peer-focus:ring-blue-400 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-4"></div>
+        </label>
+      </div>
+
+      <button id="btn-reset" class="ml-auto mt-auto px-4 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm text-gray-600 transition-colors">
+        Reset Filter
+      </button>
+    </div>
+  </section>
+
+  <!-- ── MAIN CONTENT ───────────────────────────────────────────────────── -->
+  <main class="max-w-screen-2xl mx-auto px-4 py-6 space-y-8" id="main-content">
+
+    <!-- INSIGHT BANNER -->
+    <section aria-label="Insight Otomatis">
+      <p id="insight-banner" class="text-sm text-gray-600 bg-blue-50 border border-blue-100 rounded-lg px-4 py-2.5 leading-relaxed hidden"></p>
+    </section>
+
+    <!-- KPI CARDS -->
+    <section aria-label="KPI Ringkasan">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-grid">
+        <article class="kpi-card">
+          <p class="kpi-label">Rata-rata ISPU</p>
+          <p class="kpi-value" id="kpi-avg">—</p>
+          <p class="kpi-sub">Jakarta keseluruhan</p>
+        </article>
+        <article class="kpi-card">
+          <p class="kpi-label">ISPU Tertinggi</p>
+          <p class="kpi-value" id="kpi-max">—</p>
+          <p class="kpi-sub" id="kpi-max-detail">—</p>
+        </article>
+        <article class="kpi-card">
+          <p class="kpi-label">Hari Tidak Sehat+</p>
+          <p class="kpi-value" id="kpi-unhealthy">—</p>
+          <p class="kpi-sub">% dari hari valid</p>
+        </article>
+        <article class="kpi-card">
+          <p class="kpi-label">Hari Data Valid</p>
+          <p class="kpi-value" id="kpi-valid-days">—</p>
+          <p class="kpi-sub">Total hari tercatat</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ROW 1: Trend monthly + Yearly avg -->
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-6" aria-label="Tren dan rata-rata ISPU">
+      <!-- a. Monthly trend -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">Tren ISPU Jakarta per Bulan</h2>
+          <span class="badge-jakarta">Tingkat Jakarta</span>
+        </div>
+        <p class="chart-note">Pita warna menunjukkan batas kategori ISPU</p>
+        <div class="chart-wrap">
+          <canvas id="chart-monthly-trend"></canvas>
+        </div>
+        <div id="chart-monthly-trend-empty" class="empty-msg hidden">Data tidak tersedia</div>
+      </div>
+      <!-- b. Yearly avg bar -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">Rata-rata ISPU per Tahun</h2>
+          <span class="badge-jakarta">Tingkat Jakarta</span>
+        </div>
+        <p class="chart-note">2025 hanya mencakup Januari–Februari (parsial)</p>
+        <div class="chart-wrap">
+          <canvas id="chart-yearly-avg"></canvas>
+        </div>
+        <div id="chart-yearly-avg-empty" class="empty-msg hidden">Data tidak tersedia</div>
+      </div>
+    </section>
+
+    <!-- ROW 2: Doughnut + Critical pollutant -->
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-6" aria-label="Distribusi kategori dan polutan kritis">
+      <!-- c. Category doughnut -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">Distribusi Kategori Udara</h2>
+          <span class="badge-jakarta">Tingkat Jakarta</span>
+        </div>
+        <div class="chart-wrap chart-wrap-sm">
+          <canvas id="chart-category-dist"></canvas>
+        </div>
+        <div id="chart-category-dist-empty" class="empty-msg hidden">Data tidak tersedia</div>
+      </div>
+      <!-- d. Critical pollutant stacked bar -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">Polutan Kritis per Tahun</h2>
+          <span class="badge-jakarta">Tingkat Jakarta</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-critical-pollutant"></canvas>
+        </div>
+        <div id="chart-critical-pollutant-empty" class="empty-msg hidden">Data tidak tersedia</div>
+      </div>
+    </section>
+
+    <!-- ROW 3: Station contributor + Station avg ISPU -->
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-6" aria-label="Kontribusi dan ISPU per stasiun">
+      <!-- e. Station contributor -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">Jumlah Hari sebagai Penyumbang ISPU Tertinggi</h2>
+          <span class="badge-jakarta">Tingkat Jakarta</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-station-contrib"></canvas>
+        </div>
+        <div id="chart-station-contrib-empty" class="empty-msg hidden">Data tidak tersedia</div>
+      </div>
+      <!-- f. Avg ISPU per station -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">Rata-rata ISPU per Stasiun</h2>
+          <span class="badge-station">Per Stasiun (tanpa 2022)</span>
+        </div>
+        <p class="chart-note text-amber-600">Data stasiun 2022 tidak tersedia</p>
+        <div class="chart-wrap">
+          <canvas id="chart-station-avg"></canvas>
+        </div>
+        <div id="chart-station-avg-empty" class="empty-msg hidden">Data tidak tersedia</div>
+      </div>
+    </section>
+
+    <!-- ROW 4: % days ISPU>100 per station + PM2.5 vs PM10 -->
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-6" aria-label="Hari tidak sehat per stasiun dan PM tahunan">
+      <!-- g. % days ISPU > 100 per station -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">% Hari ISPU &gt; 100 per Stasiun</h2>
+          <span class="badge-station">Per Stasiun (tanpa 2022)</span>
+        </div>
+        <p class="chart-note text-amber-600">Data stasiun 2022 tidak tersedia</p>
+        <div class="chart-wrap">
+          <canvas id="chart-station-unhealthy"></canvas>
+        </div>
+        <div id="chart-station-unhealthy-empty" class="empty-msg hidden">Data tidak tersedia</div>
+      </div>
+      <!-- h. PM2.5 vs PM10 -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">Rata-rata PM2.5 vs PM10 per Tahun</h2>
+          <span class="badge-jakarta">Tingkat Jakarta</span>
+        </div>
+        <p class="chart-note">Hanya data 2021–2025 (PM2.5 tidak tersedia sebelum 2021)</p>
+        <div class="chart-wrap">
+          <canvas id="chart-pm-comparison"></canvas>
+        </div>
+        <div id="chart-pm-comparison-empty" class="empty-msg hidden">Data tidak tersedia</div>
+      </div>
+    </section>
+
+    <!-- ROW 5: Seasonal heatmap + Top 10 table -->
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-6" aria-label="Heatmap musiman dan tabel ISPU tertinggi">
+      <!-- i. Seasonal heatmap -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">Pola Musiman: Rata-rata ISPU per Bulan × Tahun</h2>
+          <span class="badge-jakarta">Tingkat Jakarta</span>
+        </div>
+        <div class="overflow-x-auto mt-3">
+          <div id="heatmap-container"></div>
+          <div id="heatmap-empty" class="empty-msg hidden">Data tidak tersedia</div>
+        </div>
+      </div>
+      <!-- j. Top 10 worst days table -->
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h2 class="chart-title">10 Hari dengan ISPU Tertinggi</h2>
+          <span class="badge-jakarta">Tingkat Jakarta</span>
+        </div>
+        <!-- Toggle: hanya 2021+ -->
+        <div class="flex items-center gap-2 mt-3 mb-1">
+          <label class="inline-flex items-center cursor-pointer gap-2 select-none text-sm text-gray-600">
+            <input type="checkbox" id="toggle-top10-recent" class="sr-only peer" />
+            <div class="relative w-9 h-5 bg-gray-300 peer-checked:bg-blue-500 rounded-full transition-colors peer-focus:ring-2 peer-focus:ring-blue-400 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            Tampilkan hanya data 2021 ke atas
+          </label>
+        </div>
+        <div class="overflow-x-auto mt-1">
+          <table class="w-full text-sm" id="top10-table">
+            <thead>
+              <tr class="bg-gray-50 border-b border-gray-200">
+                <th class="table-th text-left">Tanggal</th>
+                <th class="table-th text-left">Stasiun</th>
+                <th class="table-th text-center">ISPU</th>
+                <th class="table-th text-left">Polutan</th>
+                <th class="table-th text-left">Kategori</th>
+              </tr>
+            </thead>
+            <tbody id="top10-body"></tbody>
+          </table>
+          <div id="top10-empty" class="empty-msg hidden">Data tidak tersedia</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── FOOTER ─────────────────────────────────────────────────────────── -->
+  <footer class="mt-10 border-t border-gray-200 bg-white">
+    <div class="max-w-screen-2xl mx-auto px-4 py-4 text-center text-xs text-gray-400">
+      Sumber: Satu Data Jakarta via Kaggle (senadu34), 2010 &ndash; Februari 2025
+    </div>
+  </footer>
+
+  <!-- Main application script -->
+  <script src="script.js"></script>
+</body>
+</html>
